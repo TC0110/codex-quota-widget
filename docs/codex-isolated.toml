@@ -1,0 +1,28 @@
+default_permissions = "isolated"
+approval_policy = "never"
+web_search = "disabled"
+
+[windows]
+sandbox = "elevated"
+
+[features]
+apps = false
+plugins = false
+hooks = false
+multi_agent = false
+
+[shell_environment_policy]
+inherit = "core"
+ignore_default_excludes = false
+
+[permissions.isolated]
+extends = ":workspace"
+
+[permissions.isolated.filesystem]
+":root" = "deny"
+":minimal" = "read"
+":tmpdir" = "deny"
+":slash_tmp" = "deny"
+
+[permissions.isolated.network]
+enabled = false
