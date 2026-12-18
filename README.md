@@ -23,6 +23,14 @@ Hovering reveals reset times. Dragging changes the position. The context menu pr
 
 The startup scripts and VBS launcher expect `C:\Python311\pythonw.exe`. Other installations require a path adjustment. The scripts `Install Automatic Start.ps1` and `Remove Automatic Start.ps1` manage the sign-in shortcut.
 
-The test suite uses simulated responses and runs with `python -m unittest discover -s tests`.
+### Development checks
+
+Run `python -B tools/verify.py` from the checkout on a Windows desktop with Python 3.11+, Tk, Git, and Windows PowerShell. It compiles Python sources, parses the PowerShell startup scripts, and runs the full unittest suite with simulated quota responses. The GUI tests create temporary windows. Development checks require neither a Codex login nor startup installation.
+
+For unattended work, set up the [development execution environment](docs/development-isolation.md). Use the same verification command from each worktree.
+
+### GitHub setup for the maintainer
+
+After the workflow is published, open a pull request targeting `main` and confirm that `verify-windows` runs the real Tk tests on the hosted Windows desktop. In the rules for `main`, require pull requests and the successful `verify-windows` check from GitHub Actions, block force pushes and deletion, and review bypass permissions. For a solo maintainer, a required second human approval needs another eligible collaborator. Independently review changes to the verification script and workflow themselves.
 
 This project is independent of OpenAI.
