@@ -22,6 +22,31 @@ def load_widget_module():
     return module
 
 class Tests(unittest.TestCase):
+    def test_placement_recovers_independently_of_usage_and_lost_mouse_release(self):
+        module = load_widget_module()
+        widget = module.Widget.__new__(module.Widget)
+        widget.root = Mock()
+        widget.app_open, widget.closing = True, False
+        widget.placement, widget.dragging = 'taskbar', True
+        widget.fit_window = Mock(side_effect=[module.tk.TclError(), None])
+        widget.update_usage = Mock(side_effect=module.tk.TclError())
+        with self.assertRaises(module.tk.TclError):
+            widget.tick()
+        self.assertEqual(widget.root.after.call_args.args[1], widget.tick)
+        user = Mock()
+        user.GetAsyncKeyState.side_effect = [0x8000, 0]
+        with patch.object(module.ctypes, 'windll', SimpleNamespace(user32=user)):
+            widget.check_placement()
+            widget.fit_window.assert_not_called()
+            with self.assertRaises(module.tk.TclError):
+                widget.check_placement()
+            self.assertFalse(widget.dragging)
+            widget.root.after.assert_called_with(500, widget.check_placement)
+            widget.check_placement()
+            widget.placement = 'custom'
+            widget.check_placement()
+            self.assertEqual(widget.fit_window.call_count, 2)
+
     def client(self, mode):
         return UsageClient([sys.executable, '-u', str(Path(__file__).with_name('fake_server.py')), mode], timeout=.6)
 
