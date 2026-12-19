@@ -71,6 +71,7 @@ class Widget:
         self.follow_codex = getattr(args, 'follow_codex', False)
         self.app_open = False
         self.tick_timer = None
+        self.placement_timer = None
         self.hover_poll_timer = None
         self.tooltip = None
         self.hover_timer = None
@@ -133,6 +134,25 @@ class Widget:
     def px(self, value):
         return max(1, round(value * self.scale))
 
+    def check_placement(self):
+        # Keep Explorer recovery independent of network and status callbacks.
+        if self.closing:
+            return
+        try:
+            if not self.app_open or self.placement != 'taskbar':
+                return
+            if self.dragging:
+                # Windows can lose the release event when mouse capture changes.
+                user = ctypes.windll.user32
+                primary = 2 if user.GetSystemMetrics(23) else 1  # SM_SWAPBUTTON
+                if user.GetAsyncKeyState(primary) & 0x8000:
+                    return
+                self.dragging = False
+            self.fit_window()
+        finally:
+            if self.app_open and not self.closing:
+                self.placement_timer = self.root.after(500, self.check_placement)
+
     def check_availability(self):
         if self.closing:
             return
@@ -154,13 +174,14 @@ class Widget:
             self.root.attributes('-topmost', self.topmost.get())
             self.refresh()
             self.tick_timer = self.root.after(150, self.tick)
+            self.placement_timer = self.root.after(500, self.check_placement)
             self.hover_poll_timer = self.root.after(100, self.poll_hover)
         else:
             self.save_settings()
-            for timer in (self.tick_timer, self.hover_poll_timer):
+            for timer in (self.tick_timer, self.hover_poll_timer, self.placement_timer):
                 if timer is not None:
                     self.root.after_cancel(timer)
-            self.tick_timer = self.hover_poll_timer = None
+            self.tick_timer = self.hover_poll_timer = self.placement_timer = None
             self.hide_tooltip()
             self.menu.unpost()
             self.root.withdraw()
@@ -334,6 +355,13 @@ class Widget:
     def tick(self):
         if self.closing or not self.app_open:
             return
+        try:
+            self.update_usage()
+        finally:
+            if self.app_open and not self.closing:
+                self.tick_timer = self.root.after(ui_tick_delay_ms(time.time()), self.tick)
+
+    def update_usage(self):
         while True:
             try: generation, kind, value = self.inbox.get_nowait()
             except queue.Empty: break
@@ -348,8 +376,6 @@ class Widget:
             if self.args.smoke:
                 self.root.after(500, self.smoke_finish)
         self.update_status()
-        if self.app_open and self.placement == 'taskbar' and not self.dragging:
-            self.fit_window()
         now = time.time()
         if now < self.last_clock_time:
             self.next_refresh = next_minute_boundary(now)
@@ -360,7 +386,6 @@ class Widget:
             self.next_refresh = next_minute_boundary(now)
             if self.app_open and not self.busy:
                 self.refresh()
-        self.tick_timer = self.root.after(ui_tick_delay_ms(time.time()), self.tick)
 
     def render_rows(self):
         previous_labels = tuple(row['label'] for row, _ in self.rows)
